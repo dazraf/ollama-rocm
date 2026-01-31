@@ -1,0 +1,58 @@
+services:
+  ollama:
+    image: ollama/ollama:rocm
+    container_name: ollama-rocm
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    environment:
+      # Override GFX version for Phoenix v1 (gfx1103) support
+      - HSA_OVERRIDE_GFX_VERSION=11.0.0
+      # Optional: Specify which GPU to use (0 for the first one)
+      - OLLAMA_ROCM_VISIBLE_DEVICES=0
+      # Optional: Enable AMD GPU explicitly
+      - OLLAMA_AMD=1
+      # Host binding
+      - OLLAMA_HOST=0.0.0.0
+      # Keep models loaded for 10 minutes after last use
+      - OLLAMA_KEEP_ALIVE=10m
+      # Number of parallel requests
+      - OLLAMA_NUM_PARALLEL=4
+      # Maximum number of models to keep loaded
+      - OLLAMA_MAX_LOADED_MODELS=2
+    volumes:
+      - ollama-data:/root/.ollama
+    # Add host groups by GID to access GPU devices
+    group_add:
+      - "992"   # render group
+      - "44"    # video group
+    # May need privileged mode for some systems if devices aren't accessible
+    # privileged: true
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      # Optional: Enable admin user creation
+      - WEBUI_AUTH=True
+      # Optional: Set name
+      - WEBUI_NAME=Ollama WebUI
+    volumes:
+      - open-webui-data:/app/backend/data
+    depends_on:
+      - ollama
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  ollama-data:
+    driver: local
+  open-webui-data:
+    driver: local
